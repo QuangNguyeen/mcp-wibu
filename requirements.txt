@@ -1,0 +1,14 @@
+mcp[cli]
+pydantic
+pydantic-settings
+python-dotenv
+SQLAlchemy
+lxml
+JayDeBeApi
+JPype1
+python-docx
+PyMuPDF
+GitPython
+structlog
+pytest
+pytest-asyncio

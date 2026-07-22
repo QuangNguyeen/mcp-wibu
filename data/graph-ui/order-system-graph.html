@@ -1,0 +1,818 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Knowledge Graph - order-system</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f7f8fa;
+      --panel: #ffffff;
+      --border: #d8dde6;
+      --text: #151922;
+      --muted: #667085;
+      --blue: #2f6fed;
+      --green: #16875d;
+      --amber: #b7791f;
+      --red: #c24141;
+      --violet: #6d5bd0;
+      --cyan: #0f7f91;
+      --shadow: 0 8px 20px rgba(20, 27, 40, 0.08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font: 13px/1.4 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      letter-spacing: 0;
+    }
+    .shell {
+      display: grid;
+      grid-template-columns: 300px 1fr 340px;
+      grid-template-rows: 56px calc(100vh - 56px);
+      min-height: 100vh;
+    }
+    header {
+      grid-column: 1 / 4;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 0 18px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      min-width: 0;
+    }
+    h1 {
+      font-size: 15px;
+      font-weight: 650;
+      margin: 0;
+      white-space: nowrap;
+    }
+    .meta {
+      display: flex;
+      gap: 12px;
+      color: var(--muted);
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .toolbar {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    button, input, select {
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      border-radius: 6px;
+      font: inherit;
+      min-height: 32px;
+    }
+    button {
+      width: 36px;
+      display: inline-grid;
+      place-items: center;
+      cursor: pointer;
+    }
+    button:hover { border-color: #9aa7b7; }
+    .sidebar, .details {
+      overflow: auto;
+      background: var(--panel);
+    }
+    .sidebar {
+      border-right: 1px solid var(--border);
+      padding: 14px;
+    }
+    .details {
+      border-left: 1px solid var(--border);
+      padding: 14px;
+    }
+    .workspace {
+      position: relative;
+      min-width: 0;
+      background: #fbfcfe;
+    }
+    #graphSvg {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+    #graphSvg.dragging { cursor: grabbing; }
+    .control-group {
+      margin-bottom: 14px;
+    }
+    .control-group label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .control-group input, .control-group select {
+      width: 100%;
+      padding: 6px 8px;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .stat {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      background: #fbfcfe;
+      min-height: 58px;
+    }
+    .stat strong {
+      display: block;
+      font-size: 20px;
+      line-height: 1.1;
+    }
+    .stat span { color: var(--muted); }
+    .legend {
+      display: grid;
+      gap: 6px;
+    }
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      flex: 0 0 auto;
+      border: 1px solid rgba(0, 0, 0, 0.15);
+    }
+    .legend-row span:last-child {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .empty {
+      color: var(--muted);
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      background: #fff;
+    }
+    .node circle {
+      stroke: #ffffff;
+      stroke-width: 2;
+      filter: drop-shadow(0 2px 4px rgba(20, 27, 40, 0.25));
+    }
+    .node text {
+      pointer-events: none;
+      paint-order: stroke;
+      stroke: #ffffff;
+      stroke-width: 4px;
+      stroke-linejoin: round;
+      fill: var(--text);
+      font-size: 11px;
+    }
+    .link {
+      stroke: #98a2b3;
+      stroke-width: 1.6;
+      marker-end: url(#arrow);
+    }
+    .link.dimmed, .node.dimmed { opacity: 0.12; }
+    .link.selected { stroke: var(--red); stroke-width: 3; }
+    .node.selected circle { stroke: var(--red); stroke-width: 3; }
+    .edge-label {
+      font-size: 9px;
+      fill: #475467;
+      paint-order: stroke;
+      stroke: #ffffff;
+      stroke-width: 3px;
+    }
+    .property-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+      table-layout: fixed;
+    }
+    .property-table th, .property-table td {
+      border-top: 1px solid var(--border);
+      padding: 7px 0;
+      vertical-align: top;
+      word-break: break-word;
+    }
+    .property-table th {
+      width: 116px;
+      text-align: left;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .pill {
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px 8px;
+      color: #344054;
+      background: #f9fafb;
+      font-size: 12px;
+    }
+    @media (max-width: 980px) {
+      .shell {
+        grid-template-columns: 240px 1fr;
+        grid-template-rows: 56px calc(62vh - 56px) 38vh;
+      }
+      header { grid-column: 1 / 3; }
+      .details {
+        grid-column: 1 / 3;
+        border-left: 0;
+        border-top: 1px solid var(--border);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <h1>Knowledge Graph</h1>
+      <div class="meta">
+        <span id="projectMeta"></span>
+        <span id="schemaMeta"></span>
+      </div>
+      <div class="toolbar">
+        <button id="fitButton" title="Fit graph">&#x2922;</button>
+        <button id="resetButton" title="Reset filters">&#x21BA;</button>
+      </div>
+    </header>
+    <aside class="sidebar">
+      <div class="stats">
+        <div class="stat"><strong id="nodeCount">0</strong><span>node</span></div>
+        <div class="stat"><strong id="edgeCount">0</strong><span>quan hệ</span></div>
+      </div>
+      <div class="control-group">
+        <label for="searchInput">Tìm Kiếm</label>
+        <input id="searchInput" type="search" autocomplete="off" placeholder="id, tên, đường dẫn, table, endpoint">
+      </div>
+      <div class="control-group">
+        <label for="groupFilter">Nhóm Node</label>
+        <select id="groupFilter"></select>
+      </div>
+      <div class="control-group">
+        <label for="labelFilter">Loại Node</label>
+        <select id="labelFilter"></select>
+      </div>
+      <div class="control-group">
+        <label for="edgeFilter">Quan Hệ</label>
+        <select id="edgeFilter"></select>
+      </div>
+      <div class="control-group">
+        <label>Chú Giải</label>
+        <div id="legend" class="legend"></div>
+      </div>
+    </aside>
+    <main class="workspace">
+      <svg id="graphSvg" role="img" aria-label="Knowledge Graph visualization">
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#98a2b3"></path>
+          </marker>
+        </defs>
+        <g id="viewport">
+          <g id="links"></g>
+          <g id="edgeLabels"></g>
+          <g id="nodes"></g>
+        </g>
+      </svg>
+    </main>
+    <aside class="details">
+      <h2 id="detailTitle">Chi tiết</h2>
+      <div id="detailBody" class="empty">Chọn một node hoặc quan hệ.</div>
+    </aside>
+  </div>
+  <script id="graph-data" type="application/json">{"generated_at": "2026-07-22T19:06:19.606398+00:00", "graph": {"nodes": [{"evidence": {"detail": null, "end_line": 23, "extractor": "jdk-java-analyzer-v1", "repository_commit": null, "source_file": "src/main/java/com/company/order/OrderController.java", "source_line": 9}, "id": "class:order-system:com.company.order.OrderController", "labels": ["JavaClass", "Class", "Symbol"], "properties": {"annotations": ["@RestController", "@RequestMapping(\"/orders\")"], "endLine": 23, "kind": "CLASS", "name": "OrderController", "projectId": "order-system", "qualifiedName": "com.company.order.OrderController", "sourceFile": "src/main/java/com/company/order/OrderController.java", "startLine": 9}}, {"evidence": {"detail": null, "end_line": 18, "extractor": "jdk-java-analyzer-v1", "repository_commit": null, "source_file": "src/main/java/com/company/order/OrderService.java", "source_line": 6}, "id": "class:order-system:com.company.order.OrderService", "labels": ["JavaClass", "Class", "Symbol"], "properties": {"annotations": ["@Service"], "endLine": 18, "kind": "CLASS", "name": "OrderService", "projectId": "order-system", "qualifiedName": "com.company.order.OrderService", "sourceFile": "src/main/java/com/company/order/OrderService.java", "startLine": 6}}, {"evidence": {"detail": null, "end_line": null, "extractor": "sql-analyzer-v1", "repository_commit": null, "source_file": "src/main/resources/com/company/order/OrderMapper.xml", "source_line": 2}, "id": "column:order-system:UNKNOWN:TB_ORDER:APPROVAL_STATUS", "labels": ["Column", "DatabaseColumn", "Symbol"], "properties": {"name": "APPROVAL_STATUS", "projectId": "order-system", "schema": "UNKNOWN", "table": "TB_ORDER"}}, {"evidence": {"detail": null, "end_line": null, "extractor": "sql-analyzer-v1", "repository_commit": null, "source_file": "src/main/resources/com/company/order/OrderMapper.xml", "source_line": 2}, "id": "column:order-system:UNKNOWN:TB_ORDER:ORDER_ID", "labels": ["Column", "DatabaseColumn", "Symbol"], "properties": {"name": "ORDER_ID", "projectId": "order-system", "schema": "UNKNOWN", "table": "TB_ORDER"}}, {"evidence": {"detail": null, "end_line": null, "extractor": "sql-analyzer-v1", "repository_commit": null, "source_file": "src/main/resources/com/company/order/OrderMapper.xml", "source_line": 2}, "id": "column:order-system:UNKNOWN:TB_ORDER:UPDATED_AT", "labels": ["Column", "DatabaseColumn", "Symbol"], "properties": {"name": "UPDATED_AT", "projectId": "order-system", "schema": "UNKNOWN", "table": "TB_ORDER"}}, {"evidence": {"detail": null, "end_line": null, "extractor": "spring-endpoint-v1", "repository_commit": null, "source_file": "src/main/java/com/company/order/OrderController.java", "source_line": 18}, "id": "endpoint:order-system:POST:/orders/{id}/approve", "labels": ["Endpoint", "Symbol"], "properties": {"httpMethod": "POST", "name": "POST /orders/{id}/approve", "path": "/orders/{id}/approve", "projectId": "order-system"}}, {"evidence": {"detail": null, "end_line": 12, "extractor": "jdk-java-analyzer-v1", "repository_commit": null, "source_file": "src/main/java/com/company/order/OrderController.java", "source_line": 12}, "id": "field:order-system:com.company.order.OrderController#orderService", "labels": ["JavaField", "Field", "Symbol"], "properties": {"name": "orderService", "projectId": "order-system", "sourceFile": "src/main/java/com/company/order/OrderController.java", "type": "FIELD"}}, {"evidence": {"detail": null, "end_line": 8, "extractor": "jdk-java-analyzer-v1", "repository_commit": null, "source_file": "src/main/java/com/company/order/OrderService.java", "source_line": 8}, "id": "field:order-system:com.company.order.OrderService#orderMapper", "labels": ["JavaField", "Field", "Symbol"], "properties": {"name": "orderMapper", "projectId": "order-system", "sourceFile": "src/main/java/com/company/order/OrderService.java", "type": "FIELD"}}, {"evidence": {"detail": null, "end_line": 23, "extractor": "jdk-java-analyzer-v1", "repository_commit": null, "source_file": "src/main/java/com/company/order/OrderController.java", "source_line": 9}, "id": "file:order-system:src/main/java/com/company/order/OrderController.java", "labels": ["SourceFile"], "properties": {"path": "src/main/java/com/company/order/OrderController.java", "projectId": "order-system"}}, {"evidence": {"detail": null, "end_line": 5, "extractor": "jdk-java-analyzer-v1", "repository_commit": null, "source_file": "src/main/java/com/company/order/OrderMapper.java", "source_line": 3}, "id": "file:order-system:src/main/java/com/company/order/OrderMapper.java", "labels": ["SourceFile"], "properties": {"path": "src/main/java/com/company/order/OrderMapper.java", "projectId": "order-system"}}, {"evidence": {"detail": null, "end_line": 18, "extractor": "jdk-java-analyzer-v1", "repository_commit": null, "source_file": "src/main/java/com/company/order/OrderService.java", "source_line": 6}, "id": "file:order-system:src/main/java/com/company/order/OrderService.java", "labels": ["SourceFile"], "properties": {"path": "src/main/java/com/company/order/OrderService.java", "projectId": "order-system"}}, {"evidence": {"detail": null, "end_line": 5, "extractor": "jdk-java-analyzer-v1", "repository_commit": null, "source_file": "src/main/java/com/company/order/OrderMapper.java", "source_line": 3}, "id": "interface:order-system:com.company.order.OrderMapper", "labels": ["JavaInterface", "Interface", "Symbol"], "properties": {"annotations": [], "endLine": 5, "kind": "INTERFACE", "name": "OrderMapper", "projectId": "order-system", "qualifiedName": "com.company.order.OrderMapper", "sourceFile": "src/main/java/com/company/order/OrderMapper.java", "startLine": 3}}, {"evidence": {"detail": null, "end_line": 16, "extractor": "jdk-java-analyzer-v1", "repository_commit": null, "source_file": "src/main/java/com/company/order/OrderController.java", "source_line": 14}, "id": "method:order-system:com.company.order.OrderController#OrderController(OrderService)", "labels": ["JavaMethod", "Method", "Symbol"], "properties": {"annotations": [], "endLine": 16, "name": "OrderController", "projectId": "order-system", "qualifiedName": "com.company.order.OrderController.OrderController", "signature": "OrderController(OrderService)", "sourceFile": "src/main/java/com/company/order/OrderController.java", "startLine": 14}}, {"evidence": {"detail": null, "end_line": 22, "extractor": "jdk-java-analyzer-v1", "repository_commit": null, "source_file": "src/main/java/com/company/order/OrderController.java", "source_line": 18}, "id": "method:order-system:com.company.order.OrderController#approve(Long)", "labels": ["JavaMethod", "Method", "Symbol"], "properties": {"annotations": ["@PostMapping(\"/{id}/approve\")"], "endLine": 22, "name": "approve", "projectId": "order-system", "qualifiedName": "com.company.order.OrderController.approve", "signature": "approve(Long)", "sourceFile": "src/main/java/com/company/order/OrderController.java", "startLine": 18}}, {"evidence": {"detail": null, "end_line": 4, "extractor": "jdk-java-analyzer-v1", "repository_commit": null, "source_file": "src/main/java/com/company/order/OrderMapper.java", "source_line": 4}, "id": "method:order-system:com.company.order.OrderMapper#updateOrderStatus(Long,String)", "labels": ["JavaMethod", "Method", "Symbol"], "properties": {"annotations": [], "endLine": 4, "name": "updateOrderStatus", "projectId": "order-system", "qualifiedName": "com.company.order.OrderMapper.updateOrderStatus", "signature": "updateOrderStatus(Long,String)", "sourceFile": "src/main/java/com/company/order/OrderMapper.java", "startLine": 4}}, {"evidence": {"detail": null, "end_line": 12, "extractor": "jdk-java-analyzer-v1", "repository_commit": null, "source_file": "src/main/java/com/company/order/OrderService.java", "source_line": 10}, "id": "method:order-system:com.company.order.OrderService#OrderService(OrderMapper)", "labels": ["JavaMethod", "Method", "Symbol"], "properties": {"annotations": [], "endLine": 12, "name": "OrderService", "projectId": "order-system", "qualifiedName": "com.company.order.OrderService.OrderService", "signature": "OrderService(OrderMapper)", "sourceFile": "src/main/java/com/company/order/OrderService.java", "startLine": 10}}, {"evidence": {"detail": null, "end_line": 17, "extractor": "jdk-java-analyzer-v1", "repository_commit": null, "source_file": "src/main/java/com/company/order/OrderService.java", "source_line": 14}, "id": "method:order-system:com.company.order.OrderService#approveOrder(Long)", "labels": ["JavaMethod", "Method", "Symbol"], "properties": {"annotations": ["@Transactional"], "endLine": 17, "name": "approveOrder", "projectId": "order-system", "qualifiedName": "com.company.order.OrderService.approveOrder", "signature": "approveOrder(Long)", "sourceFile": "src/main/java/com/company/order/OrderService.java", "startLine": 14}}, {"evidence": {"detail": null, "end_line": 2, "extractor": "mybatis-parser-v1", "repository_commit": null, "source_file": "src/main/resources/com/company/order/OrderMapper.xml", "source_line": 2}, "id": "mybatis:order-system:com.company.order.OrderMapper:updateOrderStatus", "labels": ["MyBatisStatement", "Symbol"], "properties": {"dynamic": false, "name": "updateOrderStatus", "namespace": "com.company.order.OrderMapper", "parseStatus": "EXACT", "projectId": "order-system", "statementType": "UPDATE"}}, {"evidence": {"detail": null, "end_line": null, "extractor": "sql-analyzer-v1", "repository_commit": null, "source_file": "src/main/resources/com/company/order/OrderMapper.xml", "source_line": 2}, "id": "sql:order-system:com.company.order.OrderMapper:updateOrderStatus", "labels": ["SqlStatement", "Symbol"], "properties": {"confidence": 1.0, "name": "updateOrderStatus", "namespace": "com.company.order.OrderMapper", "parseStatus": "EXACT", "projectId": "order-system", "statementType": "UPDATE"}}, {"evidence": null, "id": "table:order-system:UNKNOWN:TB_ORDER", "labels": ["Table", "DatabaseTable", "Symbol"], "properties": {"name": "TB_ORDER", "projectId": "order-system", "schema": "UNKNOWN"}}], "project_id": "order-system", "relationships": [{"confidence": 0.9, "display_text": "gọi method", "evidence": {"detail": null, "end_line": null, "extractor": "java-call-resolver-v1", "repository_commit": null, "source_file": "src/main/java/com/company/order/OrderController.java", "source_line": 20}, "id": "method:order-system:com.company.order.OrderController#approve(Long)|CALLS|method:order-system:com.company.order.OrderService#approveOrder(Long)", "properties": {}, "relationship_type": "CALLS", "resolution": "HIGH", "source_id": "method:order-system:com.company.order.OrderController#approve(Long)", "target_id": "method:order-system:com.company.order.OrderService#approveOrder(Long)"}, {"confidence": 0.9, "display_text": "gọi method", "evidence": {"detail": null, "end_line": null, "extractor": "java-call-resolver-v1", "repository_commit": null, "source_file": "src/main/java/com/company/order/OrderService.java", "source_line": 16}, "id": "method:order-system:com.company.order.OrderService#approveOrder(Long)|CALLS|method:order-system:com.company.order.OrderMapper#updateOrderStatus(Long,String)", "properties": {}, "relationship_type": "CALLS", "resolution": "HIGH", "source_id": "method:order-system:com.company.order.OrderService#approveOrder(Long)", "target_id": "method:order-system:com.company.order.OrderMapper#updateOrderStatus(Long,String)"}, {"confidence": 1.0, "display_text": "khai báo", "evidence": {"detail": null, "end_line": 12, "extractor": "jdk-java-analyzer-v1", "repository_commit": null, "source_file": "src/main/java/com/company/order/OrderController.java", "source_line": 12}, "id": "class:order-system:com.company.order.OrderController|DECLARES|field:order-system:com.company.order.OrderController#orderService", "properties": {}, "relationship_type": "DECLARES", "resolution": "EXACT", "source_id": "class:order-system:com.company.order.OrderController", "target_id": "field:order-system:com.company.order.OrderController#orderService"}, {"confidence": 1.0, "display_text": "khai báo", "evidence": {"detail": null, "end_line": 16, "extractor": "jdk-java-analyzer-v1", "repository_commit": null, "source_file": "src/main/java/com/company/order/OrderController.java", "source_line": 14}, "id": "class:order-system:com.company.order.OrderController|DECLARES|method:order-system:com.company.order.OrderController#OrderController(OrderService)", "properties": {}, "relationship_type": "DECLARES", "resolution": "EXACT", "source_id": "class:order-system:com.company.order.OrderController", "target_id": "method:order-system:com.company.order.OrderController#OrderController(OrderService)"}, {"confidence": 1.0, "display_text": "khai báo", "evidence": {"detail": null, "end_line": 22, "extractor": "jdk-java-analyzer-v1", "repository_commit": null, "source_file": "src/main/java/com/company/order/OrderController.java", "source_line": 18}, "id": "class:order-system:com.company.order.OrderController|DECLARES|method:order-system:com.company.order.OrderController#approve(Long)", "properties": {}, "relationship_type": "DECLARES", "resolution": "EXACT", "source_id": "class:order-system:com.company.order.OrderController", "target_id": "method:order-system:com.company.order.OrderController#approve(Long)"}, {"confidence": 1.0, "display_text": "khai báo", "evidence": {"detail": null, "end_line": 8, "extractor": "jdk-java-analyzer-v1", "repository_commit": null, "source_file": "src/main/java/com/company/order/OrderService.java", "source_line": 8}, "id": "class:order-system:com.company.order.OrderService|DECLARES|field:order-system:com.company.order.OrderService#orderMapper", "properties": {}, "relationship_type": "DECLARES", "resolution": "EXACT", "source_id": "class:order-system:com.company.order.OrderService", "target_id": "field:order-system:com.company.order.OrderService#orderMapper"}, {"confidence": 1.0, "display_text": "khai báo", "evidence": {"detail": null, "end_line": 12, "extractor": "jdk-java-analyzer-v1", "repository_commit": null, "source_file": "src/main/java/com/company/order/OrderService.java", "source_line": 10}, "id": "class:order-system:com.company.order.OrderService|DECLARES|method:order-system:com.company.order.OrderService#OrderService(OrderMapper)", "properties": {}, "relationship_type": "DECLARES", "resolution": "EXACT", "source_id": "class:order-system:com.company.order.OrderService", "target_id": "method:order-system:com.company.order.OrderService#OrderService(OrderMapper)"}, {"confidence": 1.0, "display_text": "khai báo", "evidence": {"detail": null, "end_line": 17, "extractor": "jdk-java-analyzer-v1", "repository_commit": null, "source_file": "src/main/java/com/company/order/OrderService.java", "source_line": 14}, "id": "class:order-system:com.company.order.OrderService|DECLARES|method:order-system:com.company.order.OrderService#approveOrder(Long)", "properties": {}, "relationship_type": "DECLARES", "resolution": "EXACT", "source_id": "class:order-system:com.company.order.OrderService", "target_id": "method:order-system:com.company.order.OrderService#approveOrder(Long)"}, {"confidence": 1.0, "display_text": "khai báo", "evidence": {"detail": null, "end_line": 23, "extractor": "jdk-java-analyzer-v1", "repository_commit": null, "source_file": "src/main/java/com/company/order/OrderController.java", "source_line": 9}, "id": "file:order-system:src/main/java/com/company/order/OrderController.java|DECLARES|class:order-system:com.company.order.OrderController", "properties": {}, "relationship_type": "DECLARES", "resolution": "EXACT", "source_id": "file:order-system:src/main/java/com/company/order/OrderController.java", "target_id": "class:order-system:com.company.order.OrderController"}, {"confidence": 1.0, "display_text": "khai báo", "evidence": {"detail": null, "end_line": 5, "extractor": "jdk-java-analyzer-v1", "repository_commit": null, "source_file": "src/main/java/com/company/order/OrderMapper.java", "source_line": 3}, "id": "file:order-system:src/main/java/com/company/order/OrderMapper.java|DECLARES|interface:order-system:com.company.order.OrderMapper", "properties": {}, "relationship_type": "DECLARES", "resolution": "EXACT", "source_id": "file:order-system:src/main/java/com/company/order/OrderMapper.java", "target_id": "interface:order-system:com.company.order.OrderMapper"}, {"confidence": 1.0, "display_text": "khai báo", "evidence": {"detail": null, "end_line": 18, "extractor": "jdk-java-analyzer-v1", "repository_commit": null, "source_file": "src/main/java/com/company/order/OrderService.java", "source_line": 6}, "id": "file:order-system:src/main/java/com/company/order/OrderService.java|DECLARES|class:order-system:com.company.order.OrderService", "properties": {}, "relationship_type": "DECLARES", "resolution": "EXACT", "source_id": "file:order-system:src/main/java/com/company/order/OrderService.java", "target_id": "class:order-system:com.company.order.OrderService"}, {"confidence": 1.0, "display_text": "khai báo", "evidence": {"detail": null, "end_line": 4, "extractor": "jdk-java-analyzer-v1", "repository_commit": null, "source_file": "src/main/java/com/company/order/OrderMapper.java", "source_line": 4}, "id": "interface:order-system:com.company.order.OrderMapper|DECLARES|method:order-system:com.company.order.OrderMapper#updateOrderStatus(Long,String)", "properties": {}, "relationship_type": "DECLARES", "resolution": "EXACT", "source_id": "interface:order-system:com.company.order.OrderMapper", "target_id": "method:order-system:com.company.order.OrderMapper#updateOrderStatus(Long,String)"}, {"confidence": 1.0, "display_text": "thực thi", "evidence": {"detail": null, "end_line": 2, "extractor": "mybatis-parser-v1", "repository_commit": null, "source_file": "src/main/resources/com/company/order/OrderMapper.xml", "source_line": 2}, "id": "method:order-system:com.company.order.OrderMapper#updateOrderStatus(Long,String)|EXECUTES|mybatis:order-system:com.company.order.OrderMapper:updateOrderStatus", "properties": {}, "relationship_type": "EXECUTES", "resolution": "EXACT", "source_id": "method:order-system:com.company.order.OrderMapper#updateOrderStatus(Long,String)", "target_id": "mybatis:order-system:com.company.order.OrderMapper:updateOrderStatus"}, {"confidence": 1.0, "display_text": "thực thi", "evidence": {"detail": null, "end_line": 2, "extractor": "mybatis-parser-v1", "repository_commit": null, "source_file": "src/main/resources/com/company/order/OrderMapper.xml", "source_line": 2}, "id": "mybatis:order-system:com.company.order.OrderMapper:updateOrderStatus|EXECUTES|sql:order-system:com.company.order.OrderMapper:updateOrderStatus", "properties": {}, "relationship_type": "EXECUTES", "resolution": "EXACT", "source_id": "mybatis:order-system:com.company.order.OrderMapper:updateOrderStatus", "target_id": "sql:order-system:com.company.order.OrderMapper:updateOrderStatus"}, {"confidence": 1.0, "display_text": "được xử lý bởi", "evidence": {"detail": null, "end_line": null, "extractor": "spring-endpoint-v1", "repository_commit": null, "source_file": "src/main/java/com/company/order/OrderController.java", "source_line": 18}, "id": "endpoint:order-system:POST:/orders/{id}/approve|HANDLED_BY|method:order-system:com.company.order.OrderController#approve(Long)", "properties": {}, "relationship_type": "HANDLED_BY", "resolution": "EXACT", "source_id": "endpoint:order-system:POST:/orders/{id}/approve", "target_id": "method:order-system:com.company.order.OrderController#approve(Long)"}, {"confidence": 1.0, "display_text": "có cột", "evidence": {"detail": null, "end_line": null, "extractor": "sql-analyzer-v1", "repository_commit": null, "source_file": "src/main/resources/com/company/order/OrderMapper.xml", "source_line": 2}, "id": "table:order-system:UNKNOWN:TB_ORDER|HAS_COLUMN|column:order-system:UNKNOWN:TB_ORDER:APPROVAL_STATUS", "properties": {}, "relationship_type": "HAS_COLUMN", "resolution": "EXACT", "source_id": "table:order-system:UNKNOWN:TB_ORDER", "target_id": "column:order-system:UNKNOWN:TB_ORDER:APPROVAL_STATUS"}, {"confidence": 1.0, "display_text": "có cột", "evidence": {"detail": null, "end_line": null, "extractor": "sql-analyzer-v1", "repository_commit": null, "source_file": "src/main/resources/com/company/order/OrderMapper.xml", "source_line": 2}, "id": "table:order-system:UNKNOWN:TB_ORDER|HAS_COLUMN|column:order-system:UNKNOWN:TB_ORDER:ORDER_ID", "properties": {}, "relationship_type": "HAS_COLUMN", "resolution": "EXACT", "source_id": "table:order-system:UNKNOWN:TB_ORDER", "target_id": "column:order-system:UNKNOWN:TB_ORDER:ORDER_ID"}, {"confidence": 1.0, "display_text": "có cột", "evidence": {"detail": null, "end_line": null, "extractor": "sql-analyzer-v1", "repository_commit": null, "source_file": "src/main/resources/com/company/order/OrderMapper.xml", "source_line": 2}, "id": "table:order-system:UNKNOWN:TB_ORDER|HAS_COLUMN|column:order-system:UNKNOWN:TB_ORDER:UPDATED_AT", "properties": {}, "relationship_type": "HAS_COLUMN", "resolution": "EXACT", "source_id": "table:order-system:UNKNOWN:TB_ORDER", "target_id": "column:order-system:UNKNOWN:TB_ORDER:UPDATED_AT"}, {"confidence": 1.0, "display_text": "đọc dữ liệu từ", "evidence": {"detail": null, "end_line": null, "extractor": "sql-analyzer-v1", "repository_commit": null, "source_file": "src/main/resources/com/company/order/OrderMapper.xml", "source_line": 2}, "id": "sql:order-system:com.company.order.OrderMapper:updateOrderStatus|READS_FROM|column:order-system:UNKNOWN:TB_ORDER:ORDER_ID", "properties": {}, "relationship_type": "READS_FROM", "resolution": "EXACT", "source_id": "sql:order-system:com.company.order.OrderMapper:updateOrderStatus", "target_id": "column:order-system:UNKNOWN:TB_ORDER:ORDER_ID"}, {"confidence": 1.0, "display_text": "ghi dữ liệu vào", "evidence": {"detail": null, "end_line": null, "extractor": "sql-analyzer-v1", "repository_commit": null, "source_file": "src/main/resources/com/company/order/OrderMapper.xml", "source_line": 2}, "id": "sql:order-system:com.company.order.OrderMapper:updateOrderStatus|WRITES_TO|column:order-system:UNKNOWN:TB_ORDER:APPROVAL_STATUS", "properties": {}, "relationship_type": "WRITES_TO", "resolution": "EXACT", "source_id": "sql:order-system:com.company.order.OrderMapper:updateOrderStatus", "target_id": "column:order-system:UNKNOWN:TB_ORDER:APPROVAL_STATUS"}, {"confidence": 1.0, "display_text": "ghi dữ liệu vào", "evidence": {"detail": null, "end_line": null, "extractor": "sql-analyzer-v1", "repository_commit": null, "source_file": "src/main/resources/com/company/order/OrderMapper.xml", "source_line": 2}, "id": "sql:order-system:com.company.order.OrderMapper:updateOrderStatus|WRITES_TO|column:order-system:UNKNOWN:TB_ORDER:UPDATED_AT", "properties": {}, "relationship_type": "WRITES_TO", "resolution": "EXACT", "source_id": "sql:order-system:com.company.order.OrderMapper:updateOrderStatus", "target_id": "column:order-system:UNKNOWN:TB_ORDER:UPDATED_AT"}, {"confidence": 1.0, "display_text": "ghi dữ liệu vào", "evidence": {"detail": null, "end_line": null, "extractor": "sql-analyzer-v1", "repository_commit": null, "source_file": "src/main/resources/com/company/order/OrderMapper.xml", "source_line": 2}, "id": "sql:order-system:com.company.order.OrderMapper:updateOrderStatus|WRITES_TO|table:order-system:UNKNOWN:TB_ORDER", "properties": {}, "relationship_type": "WRITES_TO", "resolution": "EXACT", "source_id": "sql:order-system:com.company.order.OrderMapper:updateOrderStatus", "target_id": "table:order-system:UNKNOWN:TB_ORDER"}], "source": "sqlite_knowledge_graph", "statistics": {"node_count": 20, "node_limit": 300, "relationship_count": 22, "relationship_limit": 1000}, "warnings": []}, "project_id": "order-system", "schema": {"edge_types": [{"description": "Ownership or containment.", "deterministic": true, "display_text": "chứa", "evidence_required": true, "examples": [], "optional_properties": ["confidence", "resolution", "extractor"], "relationship_type": "CONTAINS", "required_properties": [], "source_labels": ["Project", "Repository", "Module", "Database", "DatabaseSchema", "Requirement"], "target_labels": ["Repository", "Module", "SourceFile", "DatabaseSchema", "DatabaseTable", "AcceptanceCriterion", "BusinessRule"]}, {"description": "A file, class, or interface declares a code symbol.", "deterministic": true, "display_text": "khai báo", "evidence_required": true, "examples": [], "optional_properties": ["confidence", "resolution", "extractor"], "relationship_type": "DECLARES", "required_properties": [], "source_labels": ["SourceFile", "JavaClass", "JavaInterface", "JavaEnum"], "target_labels": ["JavaClass", "JavaInterface", "JavaEnum", "JavaMethod", "JavaField"]}, {"description": "A Java file imports a package or type.", "deterministic": true, "display_text": "import", "evidence_required": true, "examples": [], "optional_properties": ["confidence", "resolution", "extractor"], "relationship_type": "IMPORTS", "required_properties": [], "source_labels": ["SourceFile", "JavaClass", "JavaInterface"], "target_labels": ["JavaPackage", "JavaClass", "JavaInterface"]}, {"description": "Java inheritance relationship.", "deterministic": true, "display_text": "kế thừa", "evidence_required": true, "examples": ["JavaClass -> EXTENDS -> JavaClass"], "optional_properties": ["confidence", "resolution", "extractor"], "relationship_type": "EXTENDS", "required_properties": [], "source_labels": ["JavaClass", "JavaInterface"], "target_labels": ["JavaClass", "JavaInterface"]}, {"description": "A Java class implements an interface.", "deterministic": true, "display_text": "triển khai interface", "evidence_required": true, "examples": ["OrderMapperImpl -> IMPLEMENTS -> OrderMapper"], "optional_properties": ["confidence", "resolution", "extractor"], "relationship_type": "IMPLEMENTS", "required_properties": [], "source_labels": ["JavaClass"], "target_labels": ["JavaInterface"]}, {"description": "Code symbol has an annotation represented as metadata or a node.", "deterministic": true, "display_text": "được gắn annotation", "evidence_required": true, "examples": [], "optional_properties": ["confidence", "resolution", "extractor"], "relationship_type": "ANNOTATED_WITH", "required_properties": [], "source_labels": ["JavaClass", "JavaInterface", "JavaMethod", "JavaField"], "target_labels": ["Annotation"]}, {"description": "Spring dependency injection from one bean/class to another.", "deterministic": true, "display_text": "inject dependency", "evidence_required": true, "examples": ["OrderController -> INJECTS -> OrderService"], "optional_properties": ["confidence", "resolution", "extractor"], "relationship_type": "INJECTS", "required_properties": [], "source_labels": ["JavaClass", "SpringBean"], "target_labels": ["JavaClass", "JavaInterface", "SpringBean"]}, {"description": "Method invocation resolved by deterministic call resolver.", "deterministic": true, "display_text": "gọi method", "evidence_required": true, "examples": ["OrderController#approve -> CALLS -> OrderService#approveOrder"], "optional_properties": ["confidence", "resolution", "extractor"], "relationship_type": "CALLS", "required_properties": [], "source_labels": ["JavaMethod"], "target_labels": ["JavaMethod"]}, {"description": "Endpoint is handled by a controller method.", "deterministic": true, "display_text": "được xử lý bởi", "evidence_required": true, "examples": ["POST /orders/{id}/approve -> HANDLED_BY -> OrderController#approve"], "optional_properties": ["confidence", "resolution", "extractor"], "relationship_type": "HANDLED_BY", "required_properties": [], "source_labels": ["Endpoint"], "target_labels": ["JavaMethod"]}, {"description": "General usage when a more specific edge is unavailable.", "deterministic": true, "display_text": "sử dụng", "evidence_required": true, "examples": [], "optional_properties": ["confidence", "resolution", "extractor"], "relationship_type": "USES", "required_properties": [], "source_labels": ["JavaClass", "JavaMethod", "Endpoint", "Requirement"], "target_labels": ["JavaClass", "JavaMethod", "SqlStatement", "DatabaseTable", "DatabaseColumn"]}, {"description": "Code or mapper statement executes a mapper or SQL statement.", "deterministic": true, "display_text": "thực thi", "evidence_required": true, "examples": ["OrderMapper#updateOrderStatus -> EXECUTES -> MyBatisStatement"], "optional_properties": ["confidence", "resolution", "extractor"], "relationship_type": "EXECUTES", "required_properties": [], "source_labels": ["JavaMethod", "MyBatisStatement"], "target_labels": ["MyBatisStatement", "SqlStatement"]}, {"description": "SQL statement reads a table or column.", "deterministic": true, "display_text": "đọc dữ liệu từ", "evidence_required": true, "examples": ["SqlStatement -> READS_FROM -> TB_ORDER.ORDER_ID"], "optional_properties": ["confidence", "resolution", "extractor"], "relationship_type": "READS_FROM", "required_properties": [], "source_labels": ["SqlStatement"], "target_labels": ["DatabaseTable", "DatabaseColumn"]}, {"description": "SQL statement writes a table or column.", "deterministic": true, "display_text": "ghi dữ liệu vào", "evidence_required": true, "examples": ["SqlStatement -> WRITES_TO -> TB_ORDER.APPROVAL_STATUS"], "optional_properties": ["confidence", "resolution", "extractor"], "relationship_type": "WRITES_TO", "required_properties": [], "source_labels": ["SqlStatement"], "target_labels": ["DatabaseTable", "DatabaseColumn"]}, {"description": "SQL, requirement, or code references a table, column, endpoint, or symbol.", "deterministic": true, "display_text": "tham chiếu", "evidence_required": true, "examples": [], "optional_properties": ["confidence", "resolution", "extractor"], "relationship_type": "REFERENCES", "required_properties": [], "source_labels": ["SqlStatement", "Requirement", "AcceptanceCriterion", "JavaMethod"], "target_labels": ["DatabaseTable", "DatabaseColumn", "Endpoint", "JavaMethod"]}, {"description": "Mapper namespace or method maps to MyBatis XML statement.", "deterministic": true, "display_text": "map tới", "evidence_required": true, "examples": [], "optional_properties": ["confidence", "resolution", "extractor"], "relationship_type": "MAPS_TO", "required_properties": [], "source_labels": ["MyBatisMapper", "JavaMethod", "JavaInterface"], "target_labels": ["MyBatisStatement"]}, {"description": "Requirement or acceptance criterion is implemented by code, endpoint, SQL, or database artifact.", "deterministic": false, "display_text": "được hiện thực bởi", "evidence_required": true, "examples": [], "optional_properties": ["confidence", "resolution", "extractor"], "relationship_type": "IMPLEMENTED_BY", "required_properties": [], "source_labels": ["Requirement", "AcceptanceCriterion", "BusinessRule"], "target_labels": ["Endpoint", "JavaClass", "JavaMethod", "MyBatisStatement", "SqlStatement", "DatabaseTable", "DatabaseColumn"]}, {"description": "Requirement or acceptance criterion is verified by a test case.", "deterministic": false, "display_text": "được kiểm chứng bởi", "evidence_required": true, "examples": [], "optional_properties": ["confidence", "resolution", "extractor"], "relationship_type": "VERIFIED_BY", "required_properties": [], "source_labels": ["Requirement", "AcceptanceCriterion", "BusinessRule"], "target_labels": ["TestCase"]}, {"description": "Test case exercises code, endpoint, mapper, SQL, table, or requirement.", "deterministic": true, "display_text": "kiểm tra", "evidence_required": true, "examples": [], "optional_properties": ["confidence", "resolution", "extractor"], "relationship_type": "TESTS", "required_properties": [], "source_labels": ["TestCase"], "target_labels": ["Endpoint", "JavaClass", "JavaMethod", "MyBatisStatement", "SqlStatement", "DatabaseTable", "DatabaseColumn", "Requirement"]}, {"description": "Dependency that is neither direct call nor injection.", "deterministic": true, "display_text": "phụ thuộc vào", "evidence_required": true, "examples": [], "optional_properties": ["confidence", "resolution", "extractor"], "relationship_type": "DEPENDS_ON", "required_properties": [], "source_labels": ["Module", "JavaClass", "JavaMethod", "SqlStatement"], "target_labels": ["Module", "JavaClass", "JavaMethod", "DatabaseTable"]}, {"description": "Artifact was changed in a Git commit.", "deterministic": true, "display_text": "bị thay đổi trong commit", "evidence_required": true, "examples": [], "optional_properties": ["confidence", "resolution", "extractor"], "relationship_type": "CHANGED_IN", "required_properties": [], "source_labels": ["SourceFile", "JavaClass", "JavaMethod", "MyBatisStatement", "SqlStatement", "DatabaseTable", "DatabaseColumn", "TestCase"], "target_labels": ["GitCommit"]}, {"description": "Commit or summary belongs to a task.", "deterministic": true, "display_text": "thuộc task", "evidence_required": true, "examples": [], "optional_properties": ["confidence", "resolution", "extractor"], "relationship_type": "BELONGS_TO_TASK", "required_properties": [], "source_labels": ["GitCommit", "TaskChangeSummary"], "target_labels": ["Task"]}, {"description": "Task has a matching Git commit.", "deterministic": true, "display_text": "có commit", "evidence_required": true, "examples": ["TASK-001 -> HAS_COMMIT -> a24d1f90"], "optional_properties": ["confidence", "resolution", "extractor"], "relationship_type": "HAS_COMMIT", "required_properties": [], "source_labels": ["Task"], "target_labels": ["GitCommit"]}, {"description": "Commit changed a file or artifact.", "deterministic": true, "display_text": "thay đổi", "evidence_required": true, "examples": [], "optional_properties": ["confidence", "resolution", "extractor"], "relationship_type": "CHANGED", "required_properties": [], "source_labels": ["GitCommit"], "target_labels": ["GitChangedFile", "SourceFile", "JavaClass", "JavaMethod", "MyBatisStatement", "SqlStatement", "DatabaseTable", "DatabaseColumn", "TestCase"]}, {"description": "Impact-analysis relationship from a change source to a possibly affected artifact.", "deterministic": false, "display_text": "ảnh hưởng tới", "evidence_required": true, "examples": [], "optional_properties": ["confidence", "resolution", "extractor"], "relationship_type": "AFFECTS", "required_properties": [], "source_labels": ["Task", "GitCommit", "GitChangedFile", "JavaMethod", "SqlStatement", "DatabaseTable", "DatabaseColumn"], "target_labels": ["Endpoint", "JavaMethod", "MyBatisStatement", "SqlStatement", "DatabaseTable", "DatabaseColumn", "Requirement", "TestCase"]}, {"description": "Database table has a column.", "deterministic": true, "display_text": "có cột", "evidence_required": true, "examples": ["TB_ORDER -> HAS_COLUMN -> APPROVAL_STATUS"], "optional_properties": ["confidence", "resolution", "extractor"], "relationship_type": "HAS_COLUMN", "required_properties": [], "source_labels": ["DatabaseTable", "Table"], "target_labels": ["DatabaseColumn", "Column"]}, {"description": "Database table has an index.", "deterministic": true, "display_text": "có index", "evidence_required": true, "examples": [], "optional_properties": ["confidence", "resolution", "extractor"], "relationship_type": "HAS_INDEX", "required_properties": [], "source_labels": ["DatabaseTable", "Table"], "target_labels": ["DatabaseIndex"]}, {"description": "Database table has a database constraint.", "deterministic": true, "display_text": "có ràng buộc", "evidence_required": true, "examples": [], "optional_properties": ["confidence", "resolution", "extractor"], "relationship_type": "HAS_CONSTRAINT", "required_properties": [], "source_labels": ["DatabaseTable", "Table"], "target_labels": ["DatabaseConstraint"]}], "node_types": [{"description": "Logical product or application being analyzed.", "evidence_required": false, "examples": ["project:order-system"], "id_prefix": "project:", "label": "Project", "optional_properties": ["description", "owner", "environment"], "required_properties": ["id", "name"], "secondary_labels": []}, {"description": "Version-controlled repository that belongs to a project.", "evidence_required": false, "examples": ["repository:order-system:backend"], "id_prefix": "repository:", "label": "Repository", "optional_properties": ["name", "path", "branch", "remoteUrl", "lastIndexedCommit"], "required_properties": ["id", "projectId"], "secondary_labels": []}, {"description": "Build or source module inside a repository.", "evidence_required": true, "examples": ["module:order-system:backend:order-api"], "id_prefix": "module:", "label": "Module", "optional_properties": ["name", "path", "buildTool"], "required_properties": ["id", "projectId"], "secondary_labels": []}, {"description": "Indexed source, XML, SQL, requirement, or test file.", "evidence_required": false, "examples": ["file:order-system:src/main/java/com/company/order/OrderService.java"], "id_prefix": "file:", "label": "SourceFile", "optional_properties": ["path", "language", "contentHash", "lastIndexedCommit"], "required_properties": ["id", "projectId"], "secondary_labels": []}, {"description": "Maven, Gradle, or other build descriptor file.", "evidence_required": false, "examples": ["build-file:order-system:pom.xml"], "id_prefix": "build-file:", "label": "BuildFile", "optional_properties": ["path", "buildTool", "packaging", "modules"], "required_properties": ["id", "projectId"], "secondary_labels": ["SourceFile"]}, {"description": "Application, Spring, MyBatis, or runtime configuration file.", "evidence_required": false, "examples": ["config-file:order-system:src/main/resources/application.yml"], "id_prefix": "config-file:", "label": "ConfigurationFile", "optional_properties": ["path", "format", "profile", "keys"], "required_properties": ["id", "projectId"], "secondary_labels": ["SourceFile"]}, {"description": "Source requirement document that contains requirements, rules, and acceptance criteria.", "evidence_required": false, "examples": ["requirement-document:order-system:order-approval.md"], "id_prefix": "requirement-document:", "label": "RequirementDocument", "optional_properties": ["name", "path", "documentType", "sectionCount"], "required_properties": ["id", "projectId"], "secondary_labels": []}, {"description": "Java package declaration.", "evidence_required": true, "examples": ["package:order-system:com.company.order"], "id_prefix": "package:", "label": "JavaPackage", "optional_properties": ["name"], "required_properties": ["id", "projectId"], "secondary_labels": []}, {"description": "Java class declaration.", "evidence_required": true, "examples": ["class:order-system:com.company.order.OrderService"], "id_prefix": "class:", "label": "JavaClass", "optional_properties": ["name", "qualifiedName", "kind", "sourceFile", "startLine", "endLine", "annotations"], "required_properties": ["id", "projectId"], "secondary_labels": ["Class", "Symbol"]}, {"description": "Java interface declaration.", "evidence_required": true, "examples": ["interface:order-system:com.company.order.OrderMapper"], "id_prefix": "interface:", "label": "JavaInterface", "optional_properties": ["name", "qualifiedName", "kind", "sourceFile", "startLine", "endLine", "annotations"], "required_properties": ["id", "projectId"], "secondary_labels": ["Interface", "Symbol"]}, {"description": "Java enum declaration.", "evidence_required": true, "examples": ["enum:order-system:com.company.order.OrderStatus"], "id_prefix": "enum:", "label": "JavaEnum", "optional_properties": ["name", "qualifiedName", "sourceFile", "startLine", "endLine", "annotations"], "required_properties": ["id", "projectId"], "secondary_labels": ["Enum", "Symbol"]}, {"description": "Java method or constructor declaration.", "evidence_required": true, "examples": ["method:order-system:com.company.order.OrderService#approveOrder(java.lang.Long)"], "id_prefix": "method:", "label": "JavaMethod", "optional_properties": ["name", "qualifiedName", "signature", "returnType", "parameters", "sourceFile", "startLine", "endLine", "annotations"], "required_properties": ["id", "projectId"], "secondary_labels": ["Method", "Symbol"]}, {"description": "Java constructor declaration.", "evidence_required": true, "examples": ["constructor:order-system:com.company.order.OrderService#OrderService(OrderMapper)"], "id_prefix": "constructor:", "label": "JavaConstructor", "optional_properties": ["name", "qualifiedName", "signature", "parameters", "sourceFile", "startLine", "endLine", "annotations"], "required_properties": ["id", "projectId"], "secondary_labels": ["Method", "Symbol"]}, {"description": "Method or constructor parameter.", "evidence_required": true, "examples": ["parameter:order-system:com.company.order.OrderService#approveOrder(java.lang.Long):id"], "id_prefix": "parameter:", "label": "JavaParameter", "optional_properties": ["name", "type", "ownerMethod", "ordinal", "annotations"], "required_properties": ["id", "projectId"], "secondary_labels": ["Symbol"]}, {"description": "Java field declaration, including injected dependencies.", "evidence_required": true, "examples": ["field:order-system:com.company.order.OrderService#orderMapper"], "id_prefix": "field:", "label": "JavaField", "optional_properties": ["name", "type", "sourceFile", "startLine", "endLine", "annotations"], "required_properties": ["id", "projectId"], "secondary_labels": ["Field", "Symbol"]}, {"description": "Unresolved or partially resolved method invocation expression.", "evidence_required": true, "examples": ["invocation:order-system:OrderService.approveOrder:orderMapper.updateOrderStatus:16"], "id_prefix": "invocation:", "label": "MethodInvocation", "optional_properties": ["ownerMethod", "scope", "name", "raw", "sourceFile", "sourceLine", "resolution"], "required_properties": ["id", "projectId"], "secondary_labels": []}, {"description": "Java object creation expression.", "evidence_required": true, "examples": ["object-creation:order-system:OrderService.approveOrder:OrderDto:20"], "id_prefix": "object-creation:", "label": "ObjectCreation", "optional_properties": ["ownerMethod", "type", "raw", "sourceFile", "sourceLine"], "required_properties": ["id", "projectId"], "secondary_labels": []}, {"description": "Java or Spring annotation referenced by code symbols.", "evidence_required": true, "examples": ["annotation:order-system:org.springframework.web.bind.annotation.PostMapping"], "id_prefix": "annotation:", "label": "Annotation", "optional_properties": ["name", "qualifiedName", "raw", "attributes"], "required_properties": ["id", "projectId"], "secondary_labels": ["Symbol"]}, {"description": "Spring MVC endpoint mapped from controller annotations.", "evidence_required": true, "examples": ["endpoint:order-system:POST:/orders/{id}/approve"], "id_prefix": "endpoint:", "label": "Endpoint", "optional_properties": ["httpMethod", "path", "name", "sourceFile", "sourceLine"], "required_properties": ["id", "projectId"], "secondary_labels": ["Symbol"]}, {"description": "Spring component, service, repository, controller, or configuration bean.", "evidence_required": true, "examples": ["bean:order-system:com.company.order.OrderService"], "id_prefix": "bean:", "label": "SpringBean", "optional_properties": ["name", "beanType", "qualifiedName", "annotations"], "required_properties": ["id", "projectId"], "secondary_labels": ["Symbol"]}, {"description": "Spring controller class or bean.", "evidence_required": true, "examples": ["controller:order-system:com.company.order.OrderController"], "id_prefix": "controller:", "label": "SpringController", "optional_properties": ["name", "qualifiedName", "basePath", "annotations"], "required_properties": ["id", "projectId"], "secondary_labels": ["SpringBean", "JavaClass", "Class", "Symbol"]}, {"description": "Spring service class or bean.", "evidence_required": true, "examples": ["service:order-system:com.company.order.OrderService"], "id_prefix": "service:", "label": "SpringService", "optional_properties": ["name", "qualifiedName", "transactional", "annotations"], "required_properties": ["id", "projectId"], "secondary_labels": ["SpringBean", "JavaClass", "Class", "Symbol"]}, {"description": "Spring repository class or bean.", "evidence_required": true, "examples": ["spring-repository:order-system:com.company.order.OrderRepository"], "id_prefix": "spring-repository:", "label": "SpringRepository", "optional_properties": ["name", "qualifiedName", "annotations"], "required_properties": ["id", "projectId"], "secondary_labels": ["SpringBean", "JavaClass", "Class", "Symbol"]}, {"description": "MyBatis mapper namespace or mapper interface.", "evidence_required": true, "examples": ["mapper:order-system:com.company.order.OrderMapper"], "id_prefix": "mapper:", "label": "MyBatisMapper", "optional_properties": ["namespace", "interfaceName", "sourceFile"], "required_properties": ["id", "projectId"], "secondary_labels": ["Symbol"]}, {"description": "MyBatis select, insert, update, or delete statement from XML.", "evidence_required": true, "examples": ["mybatis:order-system:com.company.order.OrderMapper:updateOrderStatus"], "id_prefix": "mybatis:", "label": "MyBatisStatement", "optional_properties": ["namespace", "name", "statementType", "dynamic", "parseStatus", "sourceFile", "startLine", "endLine"], "required_properties": ["id", "projectId"], "secondary_labels": ["Symbol"]}, {"description": "Reusable MyBatis <sql> fragment.", "evidence_required": true, "examples": ["mybatis-fragment:order-system:com.company.order.OrderMapper:baseColumns"], "id_prefix": "mybatis-fragment:", "label": "MyBatisSqlFragment", "optional_properties": ["namespace", "fragmentId", "dynamic", "sourceFile", "startLine", "endLine"], "required_properties": ["id", "projectId"], "secondary_labels": ["Symbol"]}, {"description": "MyBatis resultMap definition.", "evidence_required": true, "examples": ["mybatis-result-map:order-system:com.company.order.OrderMapper:OrderResultMap"], "id_prefix": "mybatis-result-map:", "label": "MyBatisResultMap", "optional_properties": ["namespace", "resultMapId", "type", "sourceFile", "startLine", "endLine"], "required_properties": ["id", "projectId"], "secondary_labels": ["Symbol"]}, {"description": "Dynamic SQL branch or tag from MyBatis normalization.", "evidence_required": true, "examples": ["dynamic-sql:order-system:OrderMapper:updateOrderStatus:if:1"], "id_prefix": "dynamic-sql:", "label": "DynamicSqlFragment", "optional_properties": ["namespace", "statementId", "tag", "condition", "sourceFile", "sourceLine"], "required_properties": ["id", "projectId"], "secondary_labels": []}, {"description": "Normalized SQL statement and conservative lineage result.", "evidence_required": true, "examples": ["sql:order-system:com.company.order.OrderMapper:updateOrderStatus"], "id_prefix": "sql:", "label": "SqlStatement", "optional_properties": ["namespace", "name", "statementType", "parseStatus", "confidence"], "required_properties": ["id", "projectId"], "secondary_labels": ["Symbol"]}, {"description": "Table alias discovered in SQL lineage.", "evidence_required": true, "examples": ["sql-alias:order-system:OrderMapper.findOrders:o"], "id_prefix": "sql-alias:", "label": "SqlTableAlias", "optional_properties": ["statementId", "alias", "table", "sourceLine"], "required_properties": ["id", "projectId"], "secondary_labels": []}, {"description": "Column reference discovered in SQL lineage.", "evidence_required": true, "examples": ["sql-column-ref:order-system:updateOrderStatus:TB_ORDER.APPROVAL_STATUS"], "id_prefix": "sql-column-ref:", "label": "SqlColumnReference", "optional_properties": ["statementId", "table", "column", "access", "sourceLine"], "required_properties": ["id", "projectId"], "secondary_labels": ["Symbol"]}, {"description": "Database instance or logical database source.", "evidence_required": false, "examples": ["database:order-system:TIBERO-ORDER"], "id_prefix": "database:", "label": "Database", "optional_properties": ["name", "vendor"], "required_properties": ["id", "projectId"], "secondary_labels": []}, {"description": "Database schema or owner.", "evidence_required": true, "examples": ["schema:order-system:ORDER_APP"], "id_prefix": "schema:", "label": "DatabaseSchema", "optional_properties": ["name", "database"], "required_properties": ["id", "projectId"], "secondary_labels": ["Schema"]}, {"description": "Database table or view referenced by SQL or metadata sync.", "evidence_required": true, "examples": ["table:order-system:ORDER_APP:TB_ORDER"], "id_prefix": "table:", "label": "DatabaseTable", "optional_properties": ["schema", "name", "tableType", "comment"], "required_properties": ["id", "projectId"], "secondary_labels": ["Table", "Symbol"]}, {"description": "Database column referenced by SQL or metadata sync.", "evidence_required": true, "examples": ["column:order-system:ORDER_APP:TB_ORDER:APPROVAL_STATUS"], "id_prefix": "column:", "label": "DatabaseColumn", "optional_properties": ["schema", "table", "name", "dataType", "nullable", "comment"], "required_properties": ["id", "projectId"], "secondary_labels": ["Column", "Symbol"]}, {"description": "Database index metadata.", "evidence_required": true, "examples": ["index:order-system:ORDER_APP:TB_ORDER:IDX_TB_ORDER_01"], "id_prefix": "index:", "label": "DatabaseIndex", "optional_properties": ["schema", "table", "name", "unique"], "required_properties": ["id", "projectId"], "secondary_labels": []}, {"description": "Database primary key, foreign key, unique, or check constraint metadata.", "evidence_required": true, "examples": ["constraint:order-system:ORDER_APP:TB_ORDER:PK_TB_ORDER"], "id_prefix": "constraint:", "label": "DatabaseConstraint", "optional_properties": ["schema", "table", "name", "constraintType"], "required_properties": ["id", "projectId"], "secondary_labels": []}, {"description": "Database view metadata.", "evidence_required": true, "examples": ["view:order-system:ORDER_APP:VW_ORDER_STATUS"], "id_prefix": "view:", "label": "DatabaseView", "optional_properties": ["schema", "name", "comment"], "required_properties": ["id", "projectId"], "secondary_labels": ["Table", "Symbol"]}, {"description": "Database procedure metadata.", "evidence_required": true, "examples": ["procedure:order-system:ORDER_APP:PKG_ORDER.APPROVE_ORDER"], "id_prefix": "procedure:", "label": "DatabaseProcedure", "optional_properties": ["schema", "name", "packageName", "comment"], "required_properties": ["id", "projectId"], "secondary_labels": ["Symbol"]}, {"description": "Database trigger metadata.", "evidence_required": true, "examples": ["trigger:order-system:ORDER_APP:TRG_TB_ORDER_AU"], "id_prefix": "trigger:", "label": "DatabaseTrigger", "optional_properties": ["schema", "name", "table", "event", "enabled"], "required_properties": ["id", "projectId"], "secondary_labels": ["Symbol"]}, {"description": "Database sequence metadata.", "evidence_required": true, "examples": ["sequence:order-system:ORDER_APP:SEQ_ORDER"], "id_prefix": "sequence:", "label": "DatabaseSequence", "optional_properties": ["schema", "name", "minValue", "maxValue", "incrementBy"], "required_properties": ["id", "projectId"], "secondary_labels": []}, {"description": "Database synonym metadata.", "evidence_required": true, "examples": ["synonym:order-system:ORDER_APP:SYN_TB_ORDER"], "id_prefix": "synonym:", "label": "DatabaseSynonym", "optional_properties": ["schema", "name", "targetSchema", "targetName"], "required_properties": ["id", "projectId"], "secondary_labels": []}, {"description": "Software requirement extracted from requirement documents.", "evidence_required": true, "examples": ["requirement:order-system:REQ-ORDER-015"], "id_prefix": "requirement:", "label": "Requirement", "optional_properties": ["requirementId", "title", "text", "documentName", "section", "page", "confidence"], "required_properties": ["id", "projectId"], "secondary_labels": ["Symbol"]}, {"description": "Business function inferred or extracted from requirements and implementation flows.", "evidence_required": true, "examples": ["business-function:order-system:approve-order"], "id_prefix": "business-function:", "label": "BusinessFunction", "optional_properties": ["name", "description", "confidence"], "required_properties": ["id", "projectId"], "secondary_labels": ["Symbol"]}, {"description": "Use case extracted from requirement documents.", "evidence_required": true, "examples": ["use-case:order-system:approve-pending-order"], "id_prefix": "use-case:", "label": "UseCase", "optional_properties": ["name", "actor", "mainFlow", "alternativeFlow", "confidence"], "required_properties": ["id", "projectId"], "secondary_labels": ["Symbol"]}, {"description": "Screen, page, or UI function referenced by requirements.", "evidence_required": true, "examples": ["screen:order-system:ORDER_APPROVAL"], "id_prefix": "screen:", "label": "Screen", "optional_properties": ["name", "screenId", "description", "documentName"], "required_properties": ["id", "projectId"], "secondary_labels": ["Symbol"]}, {"description": "Business rule extracted from requirement or specification text.", "evidence_required": true, "examples": ["business-rule:order-system:REQ-ORDER-015:1"], "id_prefix": "business-rule:", "label": "BusinessRule", "optional_properties": ["name", "text", "documentName", "section", "confidence"], "required_properties": ["id", "projectId"], "secondary_labels": []}, {"description": "Acceptance criterion belonging to a requirement.", "evidence_required": true, "examples": ["criterion:order-system:REQ-ORDER-015:1"], "id_prefix": "criterion:", "label": "AcceptanceCriterion", "optional_properties": ["name", "text", "ordinal", "confidence"], "required_properties": ["id", "projectId"], "secondary_labels": ["Symbol"]}, {"description": "Unit, integration, or acceptance test discovered from source or reports.", "evidence_required": true, "examples": ["test:order-system:com.company.order.OrderServiceTest#approvePendingOrder"], "id_prefix": "test:", "label": "TestCase", "optional_properties": ["name", "qualifiedName", "testType", "sourceFile", "startLine", "endLine"], "required_properties": ["id", "projectId"], "secondary_labels": ["Symbol"]}, {"description": "Test class, suite, or test module.", "evidence_required": true, "examples": ["test-suite:order-system:com.company.order.OrderServiceTest"], "id_prefix": "test-suite:", "label": "TestSuite", "optional_properties": ["name", "qualifiedName", "testType", "sourceFile"], "required_properties": ["id", "projectId"], "secondary_labels": ["Symbol"]}, {"description": "Individual test method discovered in source.", "evidence_required": true, "examples": ["test-method:order-system:com.company.order.OrderServiceTest#approvePendingOrder"], "id_prefix": "test-method:", "label": "TestMethod", "optional_properties": ["name", "qualifiedName", "testType", "sourceFile", "startLine", "endLine"], "required_properties": ["id", "projectId"], "secondary_labels": ["TestCase", "Symbol"]}, {"description": "Git commit metadata associated with a repository or task.", "evidence_required": true, "examples": ["commit:order-system:a24d1f90"], "id_prefix": "commit:", "label": "GitCommit", "optional_properties": ["sha", "shortSha", "message", "author", "committedAt", "isMerge"], "required_properties": ["id", "projectId"], "secondary_labels": []}, {"description": "File-level change detected in a task commit diff.", "evidence_required": true, "examples": ["changed-file:order-system:a24d1f90:src/main/java/com/company/order/OrderService.java"], "id_prefix": "changed-file:", "label": "GitChangedFile", "optional_properties": ["path", "oldPath", "changeType", "fileType", "insertions", "deletions", "binary"], "required_properties": ["id", "projectId"], "secondary_labels": []}, {"description": "Git branch associated with indexed commits or tasks.", "evidence_required": true, "examples": ["branch:order-system:feature/TASK-001-order-approval"], "id_prefix": "branch:", "label": "GitBranch", "optional_properties": ["name", "headCommit", "remote"], "required_properties": ["id", "projectId"], "secondary_labels": []}, {"description": "Git tag associated with release or task analysis.", "evidence_required": true, "examples": ["tag:order-system:v1.2.0"], "id_prefix": "tag:", "label": "GitTag", "optional_properties": ["name", "targetCommit", "message"], "required_properties": ["id", "projectId"], "secondary_labels": []}, {"description": "Internal task, ticket, or work item identifier.", "evidence_required": false, "examples": ["task:order-system:TASK-001"], "id_prefix": "task:", "label": "Task", "optional_properties": ["taskId", "normalizedTaskId", "title", "status"], "required_properties": ["id", "projectId"], "secondary_labels": []}, {"description": "Cached structured summary for task-related commits and impact.", "evidence_required": true, "examples": ["task-summary:order-system:TASK-001:latest"], "id_prefix": "task-summary:", "label": "TaskChangeSummary", "optional_properties": ["taskId", "summaryVersion", "generatedAt", "summaryMode"], "required_properties": ["id", "projectId"], "secondary_labels": []}], "rules": {"ai_generated_relationship_max_confidence": 0.7, "confidence_required_for_ambiguous_or_inferred_relationships": true, "evidence_required_for_important_results": true, "merge_writes_required": true, "raw_source_files_are_not_stored_in_graph": true, "stable_ids_required": true}, "schema_version": "2026-07-graph-schema-v1"}, "schema_version": "2026-07-graph-schema-v1"}</script>
+  <script>
+    const payload = JSON.parse(document.getElementById('graph-data').textContent);
+    const graph = payload.graph || {};
+    const nodes = (graph.nodes || []).map((node, index) => ({
+      ...node,
+      index,
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      visible: true
+    }));
+    const nodeById = new Map(nodes.map(node => [node.id, node]));
+    const edges = (graph.relationships || []).filter(edge => nodeById.has(edge.source_id) && nodeById.has(edge.target_id)).map((edge, index) => ({
+      ...edge,
+      index,
+      source: nodeById.get(edge.source_id),
+      target: nodeById.get(edge.target_id),
+      visible: true
+    }));
+    const svg = document.getElementById('graphSvg');
+    const viewport = document.getElementById('viewport');
+    const linkLayer = document.getElementById('links');
+    const labelLayer = document.getElementById('edgeLabels');
+    const nodeLayer = document.getElementById('nodes');
+    const searchInput = document.getElementById('searchInput');
+    const groupFilter = document.getElementById('groupFilter');
+    const labelFilter = document.getElementById('labelFilter');
+    const edgeFilter = document.getElementById('edgeFilter');
+    const schemaNodeTypes = ((payload.schema || {}).node_types || []);
+    const schemaEdgeTypes = ((payload.schema || {}).edge_types || []);
+    const edgeTextByType = new Map(schemaEdgeTypes.map(edge => [edge.relationship_type, edge.display_text || edge.description || humanizeRelationship(edge.relationship_type)]));
+    const nodeDescriptionByLabel = new Map();
+    schemaNodeTypes.forEach(definition => {
+      nodeDescriptionByLabel.set(definition.label, definition.description || definition.label);
+      (definition.secondary_labels || []).forEach(label => {
+        if (!nodeDescriptionByLabel.has(label)) nodeDescriptionByLabel.set(label, definition.description || label);
+      });
+    });
+    const nodeGroups = {
+      Project: 'Dự án',
+      Repository: 'Dự án',
+      Module: 'Dự án',
+      SourceFile: 'File',
+      BuildFile: 'File',
+      ConfigurationFile: 'File',
+      RequirementDocument: 'Requirement',
+      JavaPackage: 'Java',
+      JavaClass: 'Java',
+      Class: 'Java',
+      JavaInterface: 'Java',
+      Interface: 'Java',
+      JavaEnum: 'Java',
+      Enum: 'Java',
+      JavaMethod: 'Java',
+      Method: 'Java',
+      JavaConstructor: 'Java',
+      JavaParameter: 'Java',
+      JavaField: 'Java',
+      Field: 'Java',
+      MethodInvocation: 'Java',
+      ObjectCreation: 'Java',
+      Annotation: 'Java',
+      Endpoint: 'API/Spring',
+      SpringBean: 'API/Spring',
+      SpringController: 'API/Spring',
+      SpringService: 'API/Spring',
+      SpringRepository: 'API/Spring',
+      MyBatisMapper: 'MyBatis',
+      MyBatisStatement: 'MyBatis',
+      MyBatisSqlFragment: 'MyBatis',
+      MyBatisResultMap: 'MyBatis',
+      DynamicSqlFragment: 'MyBatis',
+      SqlStatement: 'SQL/Database',
+      SqlTableAlias: 'SQL/Database',
+      SqlColumnReference: 'SQL/Database',
+      Database: 'SQL/Database',
+      DatabaseSchema: 'SQL/Database',
+      Schema: 'SQL/Database',
+      DatabaseTable: 'SQL/Database',
+      Table: 'SQL/Database',
+      DatabaseColumn: 'SQL/Database',
+      Column: 'SQL/Database',
+      DatabaseIndex: 'SQL/Database',
+      DatabaseConstraint: 'SQL/Database',
+      DatabaseView: 'SQL/Database',
+      DatabaseProcedure: 'SQL/Database',
+      DatabaseTrigger: 'SQL/Database',
+      DatabaseSequence: 'SQL/Database',
+      DatabaseSynonym: 'SQL/Database',
+      Requirement: 'Requirement',
+      BusinessFunction: 'Requirement',
+      UseCase: 'Requirement',
+      Screen: 'Requirement',
+      BusinessRule: 'Requirement',
+      AcceptanceCriterion: 'Requirement',
+      TestSuite: 'Test',
+      TestCase: 'Test',
+      TestMethod: 'Test',
+      GitCommit: 'Git/Task',
+      GitChangedFile: 'Git/Task',
+      GitBranch: 'Git/Task',
+      GitTag: 'Git/Task',
+      Task: 'Git/Task',
+      TaskChangeSummary: 'Git/Task'
+    };
+    const colors = {
+      Endpoint: '#2f6fed',
+      SpringController: '#2f6fed',
+      SpringService: '#155eef',
+      SpringRepository: '#004e89',
+      SpringBean: '#2970ff',
+      JavaClass: '#6d5bd0',
+      Class: '#6d5bd0',
+      JavaInterface: '#7a4d1d',
+      Interface: '#7a4d1d',
+      JavaEnum: '#9e77ed',
+      Enum: '#9e77ed',
+      JavaMethod: '#16875d',
+      Method: '#16875d',
+      JavaConstructor: '#1a7f64',
+      JavaParameter: '#4ca30d',
+      JavaField: '#3f7f5f',
+      Field: '#3f7f5f',
+      MethodInvocation: '#039855',
+      ObjectCreation: '#12b76a',
+      Annotation: '#6941c6',
+      MyBatisStatement: '#b7791f',
+      MyBatisMapper: '#dc6803',
+      MyBatisSqlFragment: '#f79009',
+      MyBatisResultMap: '#b54708',
+      DynamicSqlFragment: '#fdb022',
+      SqlStatement: '#c24141',
+      SqlTableAlias: '#d92d20',
+      SqlColumnReference: '#f04438',
+      Database: '#0e9384',
+      DatabaseSchema: '#0f7f91',
+      Schema: '#0f7f91',
+      Table: '#0f7f91',
+      DatabaseTable: '#0f7f91',
+      DatabaseView: '#088ab2',
+      Column: '#475467',
+      DatabaseColumn: '#475467',
+      DatabaseIndex: '#175cd3',
+      DatabaseConstraint: '#3538cd',
+      DatabaseProcedure: '#5925dc',
+      DatabaseTrigger: '#7a2e0e',
+      DatabaseSequence: '#667085',
+      DatabaseSynonym: '#344054',
+      RequirementDocument: '#a15c07',
+      Requirement: '#a15c07',
+      BusinessFunction: '#b93815',
+      UseCase: '#c4320a',
+      Screen: '#eaaa08',
+      BusinessRule: '#b42318',
+      AcceptanceCriterion: '#b54708',
+      TestSuite: '#087443',
+      TestCase: '#097969',
+      TestMethod: '#039855',
+      GitCommit: '#344054',
+      GitChangedFile: '#475467',
+      GitBranch: '#667085',
+      GitTag: '#98a2b3',
+      Task: '#7f56d9',
+      TaskChangeSummary: '#9e77ed',
+      SourceFile: '#667085'
+    };
+    let transform = { x: 0, y: 0, k: 1 };
+    let selected = null;
+    let running = true;
+    const ZOOM_INTENSITY = 0.0012;
+    const MIN_ZOOM = 0.22;
+    const MAX_ZOOM = 3.2;
+
+    document.getElementById('projectMeta').textContent = payload.project_id || 'unknown project';
+    document.getElementById('schemaMeta').textContent = payload.schema_version || '';
+    document.getElementById('nodeCount').textContent = nodes.length;
+    document.getElementById('edgeCount').textContent = edges.length;
+
+    function primaryLabel(node) {
+      const labels = node.labels || [];
+      return labels.find(label => label !== 'Symbol') || labels[0] || 'Node';
+    }
+    function displayName(node) {
+      const props = node.properties || {};
+      return props.name || props.qualifiedName || props.path || props.requirementId || node.id;
+    }
+    function nodeColor(node) {
+      return colors[primaryLabel(node)] || '#667085';
+    }
+    function nodeGroup(node) {
+      for (const label of (node.labels || [])) {
+        if (nodeGroups[label]) return nodeGroups[label];
+      }
+      return 'Khác';
+    }
+    function textForNode(node) {
+      return [node.id, ...(node.labels || []), ...Object.values(node.properties || {})].join(' ').toLowerCase();
+    }
+    function edgeDisplayText(type) {
+      return edgeTextByType.get(type) || humanizeRelationship(type);
+    }
+    function humanizeRelationship(type) {
+      return String(type || '').toLowerCase().replaceAll('_', ' ');
+    }
+    function initFilters() {
+      const schemaLabels = schemaNodeTypes.flatMap(definition => [definition.label, ...(definition.secondary_labels || [])]);
+      const actualLabels = nodes.flatMap(node => node.labels || []);
+      const labels = Array.from(new Set([...schemaLabels, ...actualLabels].filter(label => label && label !== 'Symbol'))).sort();
+      const groups = Array.from(new Set([...Object.values(nodeGroups), ...nodes.map(node => nodeGroup(node))])).sort();
+      groupFilter.innerHTML = '<option value="">Tất cả nhóm node</option>' + groups.map(group => `<option value="${escapeHtml(group)}">${escapeHtml(group)}</option>`).join('');
+      labelFilter.innerHTML = '<option value="">Tất cả loại node</option>' + labels.map(label => `<option value="${escapeHtml(label)}">${escapeHtml(label)}</option>`).join('');
+      const schemaEdgeNames = schemaEdgeTypes.map(edge => edge.relationship_type);
+      const types = Array.from(new Set([...schemaEdgeNames, ...edges.map(edge => edge.relationship_type)])).sort((left, right) => edgeDisplayText(left).localeCompare(edgeDisplayText(right), 'vi'));
+      edgeFilter.innerHTML = '<option value="">Tất cả quan hệ</option>' + types.map(type => `<option value="${escapeHtml(type)}">${escapeHtml(edgeDisplayText(type))}</option>`).join('');
+      const legendLabels = Array.from(new Set(actualLabels.filter(label => label && label !== 'Symbol'))).sort().slice(0, 24);
+      document.getElementById('legend').innerHTML = legendLabels.map(label => `<div class="legend-row"><span class="swatch" style="background:${colors[label] || '#667085'}"></span><span title="${escapeHtml(nodeDescriptionByLabel.get(label) || label)}">${escapeHtml(label)}</span></div>`).join('') || '<div class="empty">Chưa có node.</div>';
+    }
+    function layoutInitial() {
+      const width = svg.clientWidth || 900;
+      const height = svg.clientHeight || 640;
+      const byLabel = new Map();
+      nodes.forEach(node => {
+        const label = primaryLabel(node);
+        if (!byLabel.has(label)) byLabel.set(label, []);
+        byLabel.get(label).push(node);
+      });
+      const groups = Array.from(byLabel.values());
+      groups.forEach((group, groupIndex) => {
+        const angle = (groupIndex / Math.max(groups.length, 1)) * Math.PI * 2;
+        const cx = width / 2 + Math.cos(angle) * Math.min(width, height) * 0.26;
+        const cy = height / 2 + Math.sin(angle) * Math.min(width, height) * 0.26;
+        group.forEach((node, index) => {
+          const localAngle = (index / Math.max(group.length, 1)) * Math.PI * 2;
+          node.x = cx + Math.cos(localAngle) * (44 + group.length * 1.5);
+          node.y = cy + Math.sin(localAngle) * (44 + group.length * 1.5);
+        });
+      });
+    }
+    function render() {
+      linkLayer.innerHTML = edges.map(edge => `<line class="link" data-edge="${edge.index}"></line>`).join('');
+      labelLayer.innerHTML = edges.map(edge => `<text class="edge-label" data-edge-label="${edge.index}">${escapeHtml(edgeDisplayText(edge.relationship_type))}</text>`).join('');
+      nodeLayer.innerHTML = nodes.map(node => {
+        const label = primaryLabel(node);
+        const name = displayName(node).split('.').pop();
+        return `<g class="node" data-node="${node.index}"><circle r="12" fill="${nodeColor(node)}"></circle><text x="16" y="4">${escapeHtml(shorten(name, 34))}</text><title>${escapeHtml(label)}: ${escapeHtml(displayName(node))}</title></g>`;
+      }).join('');
+      nodeLayer.querySelectorAll('.node').forEach(element => {
+        const node = nodes[Number(element.dataset.node)];
+        element.addEventListener('click', event => {
+          event.stopPropagation();
+          selected = { type: 'node', item: node };
+          showDetails();
+          updateVisibility();
+        });
+        attachNodeDrag(element, node);
+      });
+      linkLayer.querySelectorAll('.link').forEach(element => {
+        const edge = edges[Number(element.dataset.edge)];
+        element.addEventListener('click', event => {
+          event.stopPropagation();
+          selected = { type: 'edge', item: edge };
+          showDetails();
+          updateVisibility();
+        });
+      });
+    }
+    function tick() {
+      if (running) {
+        simulate();
+        updatePositions();
+        requestAnimationFrame(tick);
+      }
+    }
+    function simulate() {
+      const visibleNodes = nodes.filter(node => node.visible);
+      const centerX = (svg.clientWidth || 900) / 2;
+      const centerY = (svg.clientHeight || 640) / 2;
+      visibleNodes.forEach(node => {
+        node.vx += (centerX - node.x) * 0.0008;
+        node.vy += (centerY - node.y) * 0.0008;
+      });
+      edges.filter(edge => edge.visible).forEach(edge => {
+        const dx = edge.target.x - edge.source.x;
+        const dy = edge.target.y - edge.source.y;
+        const distance = Math.max(Math.sqrt(dx * dx + dy * dy), 1);
+        const force = (distance - 116) * 0.0018;
+        const fx = dx / distance * force;
+        const fy = dy / distance * force;
+        edge.source.vx += fx;
+        edge.source.vy += fy;
+        edge.target.vx -= fx;
+        edge.target.vy -= fy;
+      });
+      for (let i = 0; i < visibleNodes.length; i += 1) {
+        for (let j = i + 1; j < visibleNodes.length; j += 1) {
+          const a = visibleNodes[i];
+          const b = visibleNodes[j];
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const distance2 = Math.max(dx * dx + dy * dy, 36);
+          const force = Math.min(180 / distance2, 0.16);
+          a.vx -= dx * force;
+          a.vy -= dy * force;
+          b.vx += dx * force;
+          b.vy += dy * force;
+        }
+      }
+      visibleNodes.forEach(node => {
+        node.vx *= 0.86;
+        node.vy *= 0.86;
+        node.x += node.vx;
+        node.y += node.vy;
+      });
+    }
+    function updatePositions() {
+      linkLayer.querySelectorAll('.link').forEach(element => {
+        const edge = edges[Number(element.dataset.edge)];
+        element.setAttribute('x1', edge.source.x);
+        element.setAttribute('y1', edge.source.y);
+        element.setAttribute('x2', edge.target.x);
+        element.setAttribute('y2', edge.target.y);
+      });
+      labelLayer.querySelectorAll('.edge-label').forEach(element => {
+        const edge = edges[Number(element.dataset.edgeLabel)];
+        element.setAttribute('x', (edge.source.x + edge.target.x) / 2);
+        element.setAttribute('y', (edge.source.y + edge.target.y) / 2);
+      });
+      nodeLayer.querySelectorAll('.node').forEach(element => {
+        const node = nodes[Number(element.dataset.node)];
+        element.setAttribute('transform', `translate(${node.x},${node.y})`);
+      });
+    }
+    function updateVisibility() {
+      const q = searchInput.value.trim().toLowerCase();
+      const selectedGroup = groupFilter.value;
+      const selectedLabel = labelFilter.value;
+      const selectedEdge = edgeFilter.value;
+      nodes.forEach(node => {
+        const groupOk = !selectedGroup || nodeGroup(node) === selectedGroup;
+        const labelOk = !selectedLabel || (node.labels || []).includes(selectedLabel);
+        const searchOk = !q || textForNode(node).includes(q);
+        node.visible = groupOk && labelOk && searchOk;
+      });
+      edges.forEach(edge => {
+        const edgeOk = !selectedEdge || edge.relationship_type === selectedEdge;
+        edge.visible = edgeOk && edge.source.visible && edge.target.visible;
+      });
+      nodeLayer.querySelectorAll('.node').forEach(element => {
+        const node = nodes[Number(element.dataset.node)];
+        element.style.display = node.visible ? '' : 'none';
+        element.classList.toggle('selected', selected && selected.type === 'node' && selected.item === node);
+        element.classList.toggle('dimmed', selected && selected.type === 'edge' && selected.item.source !== node && selected.item.target !== node);
+      });
+      linkLayer.querySelectorAll('.link').forEach(element => {
+        const edge = edges[Number(element.dataset.edge)];
+        element.style.display = edge.visible ? '' : 'none';
+        element.classList.toggle('selected', selected && selected.type === 'edge' && selected.item === edge);
+        element.classList.toggle('dimmed', selected && selected.type === 'node' && selected.item !== edge.source && selected.item !== edge.target);
+      });
+      labelLayer.querySelectorAll('.edge-label').forEach(element => {
+        const edge = edges[Number(element.dataset.edgeLabel)];
+        element.style.display = edge.visible ? '' : 'none';
+      });
+      document.getElementById('nodeCount').textContent = nodes.filter(node => node.visible).length;
+      document.getElementById('edgeCount').textContent = edges.filter(edge => edge.visible).length;
+    }
+    function showDetails() {
+      const title = document.getElementById('detailTitle');
+      const body = document.getElementById('detailBody');
+      if (!selected) {
+        title.textContent = 'Chi tiết';
+        body.className = 'empty';
+        body.textContent = 'Chọn một node hoặc quan hệ.';
+        return;
+      }
+      body.className = '';
+      if (selected.type === 'node') {
+        const node = selected.item;
+        title.textContent = shorten(displayName(node), 44);
+        body.innerHTML = `<div class="pill-row">${(node.labels || []).map(label => `<span class="pill">${escapeHtml(label)}</span>`).join('')}</div>${tableHtml({ id: node.id, ...node.properties, evidence: node.evidence })}`;
+      } else {
+        const edge = selected.item;
+        const edgeProperties = { ...(edge.properties || {}) };
+        delete edgeProperties.confidence;
+        delete edgeProperties.resolution;
+        title.textContent = edgeDisplayText(edge.relationship_type);
+        body.innerHTML = tableHtml({
+          quan_he: edgeDisplayText(edge.relationship_type),
+          node_nguon: displayName(edge.source),
+          node_dich: displayName(edge.target),
+          id_nguon: edge.source_id,
+          id_dich: edge.target_id,
+          do_tin_cay: edge.confidence,
+          trang_thai_phan_giai: edge.resolution,
+          ...edgeProperties,
+          evidence: edge.evidence
+        });
+      }
+    }
+    function tableHtml(data) {
+      return `<table class="property-table"><tbody>${Object.entries(data || {}).map(([key, value]) => `<tr><th>${escapeHtml(key)}</th><td>${escapeHtml(formatValue(value))}</td></tr>`).join('')}</tbody></table>`;
+    }
+    function formatValue(value) {
+      if (value === null || value === undefined) return '';
+      if (typeof value === 'object') return JSON.stringify(value, null, 2);
+      return String(value);
+    }
+    function shorten(value, max) {
+      const text = String(value || '');
+      return text.length > max ? text.slice(0, max - 3) + '...' : text;
+    }
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+    }
+    function applyTransform() {
+      viewport.setAttribute('transform', `translate(${transform.x},${transform.y}) scale(${transform.k})`);
+    }
+    function fitGraph() {
+      const visibleNodes = nodes.filter(node => node.visible);
+      if (!visibleNodes.length) return;
+      const minX = Math.min(...visibleNodes.map(node => node.x));
+      const maxX = Math.max(...visibleNodes.map(node => node.x));
+      const minY = Math.min(...visibleNodes.map(node => node.y));
+      const maxY = Math.max(...visibleNodes.map(node => node.y));
+      const width = svg.clientWidth || 900;
+      const height = svg.clientHeight || 640;
+      const graphWidth = Math.max(maxX - minX, 120);
+      const graphHeight = Math.max(maxY - minY, 120);
+      transform.k = Math.min(width / graphWidth, height / graphHeight, 1.8) * 0.82;
+      transform.x = width / 2 - ((minX + maxX) / 2) * transform.k;
+      transform.y = height / 2 - ((minY + maxY) / 2) * transform.k;
+      applyTransform();
+    }
+    function attachPanZoom() {
+      let pan = null;
+      svg.addEventListener('wheel', event => {
+        event.preventDefault();
+        const factor = Math.min(Math.max(Math.exp(-event.deltaY * ZOOM_INTENSITY), 0.92), 1.08);
+        const rect = svg.getBoundingClientRect();
+        const px = event.clientX - rect.left;
+        const py = event.clientY - rect.top;
+        transform.x = px - (px - transform.x) * factor;
+        transform.y = py - (py - transform.y) * factor;
+        transform.k = Math.min(Math.max(transform.k * factor, MIN_ZOOM), MAX_ZOOM);
+        applyTransform();
+      }, { passive: false });
+      svg.addEventListener('mousedown', event => {
+        if (event.target.closest('.node')) return;
+        pan = { x: event.clientX, y: event.clientY, tx: transform.x, ty: transform.y };
+        svg.classList.add('dragging');
+      });
+      window.addEventListener('mousemove', event => {
+        if (!pan) return;
+        transform.x = pan.tx + event.clientX - pan.x;
+        transform.y = pan.ty + event.clientY - pan.y;
+        applyTransform();
+      });
+      window.addEventListener('mouseup', () => {
+        pan = null;
+        svg.classList.remove('dragging');
+      });
+      svg.addEventListener('click', event => {
+        if (event.target === svg) {
+          selected = null;
+          showDetails();
+          updateVisibility();
+        }
+      });
+    }
+    function attachNodeDrag(element, node) {
+      let dragging = null;
+      element.addEventListener('mousedown', event => {
+        event.stopPropagation();
+        dragging = { x: event.clientX, y: event.clientY, nx: node.x, ny: node.y };
+      });
+      window.addEventListener('mousemove', event => {
+        if (!dragging) return;
+        node.x = dragging.nx + (event.clientX - dragging.x) / transform.k;
+        node.y = dragging.ny + (event.clientY - dragging.y) / transform.k;
+        node.vx = 0;
+        node.vy = 0;
+        updatePositions();
+      });
+      window.addEventListener('mouseup', () => { dragging = null; });
+    }
+    function resetFilters() {
+      searchInput.value = '';
+      groupFilter.value = '';
+      labelFilter.value = '';
+      edgeFilter.value = '';
+      selected = null;
+      showDetails();
+      updateVisibility();
+      fitGraph();
+    }
+    initFilters();
+    layoutInitial();
+    render();
+    attachPanZoom();
+    updateVisibility();
+    showDetails();
+    fitGraph();
+    requestAnimationFrame(tick);
+    searchInput.addEventListener('input', updateVisibility);
+    groupFilter.addEventListener('change', updateVisibility);
+    labelFilter.addEventListener('change', updateVisibility);
+    edgeFilter.addEventListener('change', updateVisibility);
+    document.getElementById('fitButton').addEventListener('click', fitGraph);
+    document.getElementById('resetButton').addEventListener('click', resetFilters);
+    window.addEventListener('resize', fitGraph);
+  </script>
+</body>
+</html>
